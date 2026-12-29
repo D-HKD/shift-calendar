@@ -1,0 +1,19 @@
+{
+  "name": "更表 · Shift Calendar",
+  "short_name": "更表",
+  "description": "即時記錄 A / B / C / E 更份同 L / OD / GH 假期，只有管理員可以修改，其他人即時查看。",
+  "lang": "zh-Hant-HK",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef1f6",
+  "theme_color": "#155eef",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
