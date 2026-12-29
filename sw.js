@@ -1,5 +1,5 @@
-/* 更表 service worker — 離線快取 app shell */
-const CACHE = "shift-calendar-v1.0.0";
+﻿/* 更表 service worker — 離線快取 app shell */
+const CACHE = "shift-calendar-v1.0.1";
 const ASSETS = [
   "./",
   "./index.html",
