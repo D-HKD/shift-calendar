@@ -1,4 +1,4 @@
-﻿import { firebaseConfig, ADMIN_UID } from "./firebase-config.js";
+import { firebaseConfig, ADMIN_UID } from "./firebase-config.js";
 
 /* ============================================================
    更表 · Shift Calendar — app.js
@@ -267,10 +267,6 @@ function renderStatus() {
     cls = "cache"; label = "離線";
     banner = `離線中，顯示本機資料${state.lastSync ? `（最後同步 ${fmtClock(state.lastSync)}）` : ""}。`;
     showRetry = true;
-  } else if (state.restMode) {
-    cls = "cache"; label = "備用連線";
-    banner = "即時通道連線不穩，已用備用連線同步最新更表（每 15 秒更新）。";
-    showRetry = true;
   } else if (state.loading) {
     label = "連線中…";
   } else if (state.fromCache) {
@@ -512,6 +508,18 @@ async function fetchRosterRest(year) {
   return { days };
 }
 
+function scheduleRestPoll() {
+  if (restTimer) window.clearTimeout(restTimer);
+  restTimer = window.setTimeout(() => {
+    if (!state.firebase || !state.restMode) return;
+    if (!document.hidden && navigator.onLine) {
+      void useRestFallback("poll");
+      return;
+    }
+    scheduleRestPoll();
+  }, 2000);
+}
+
 async function useRestFallback(reason) {
   if (!state.firebase || restBusy) return;
   restBusy = true;
@@ -526,6 +534,7 @@ async function useRestFallback(reason) {
     state.slowSync = false;
     state.restMode = true;
     state.lastSync = new Date();
+    state.lastSnapshotAt = Date.now();
     restBusy = false;
     renderAll();
   } catch (error) {
@@ -537,10 +546,7 @@ async function useRestFallback(reason) {
     }
     renderAll();
   }
-  if (restTimer) window.clearTimeout(restTimer);
-  restTimer = window.setTimeout(() => {
-    if (state.firebase && state.restMode) void useRestFallback("poll");
-  }, 15000);
+  scheduleRestPoll();
 }
 
 async function subscribeYear(year) {
@@ -577,7 +583,7 @@ async function subscribeYear(year) {
           renderAll();
           void useRestFallback("slow-sync");
         }
-      }, 4000);
+      }, 2500);
     }
     renderAll();
   }, (error) => {
@@ -593,7 +599,7 @@ async function subscribeYear(year) {
   window.setTimeout(() => {
     if (state.year !== year || !state.firebase) return;
     if (state.loading || state.fromCache) void useRestFallback("watchdog");
-  }, 4500);
+  }, 3000);
 }
 
 function withTimeout(promise, ms) {
@@ -918,14 +924,15 @@ function bindEvents() {
 
   window.addEventListener("online", () => {
     renderStatus();
-    if (state.loadError || state.fromCache || state.restMode) subscribeYear(state.year);
+    if (state.restMode) { void useRestFallback("online"); return; }
+    if (state.loadError || state.fromCache) subscribeYear(state.year);
   });
   window.addEventListener("offline", renderStatus);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
-    if (navigator.onLine && state.firebase && Date.now() - state.lastSnapshotAt > 30000) {
-      subscribeYear(state.year);
-    }
+    if (!navigator.onLine || !state.firebase) return;
+    if (state.restMode) { void useRestFallback("visible"); return; }
+    if (Date.now() - state.lastSnapshotAt > 30000) subscribeYear(state.year);
   });
 
   document.addEventListener("keydown", (e) => {
