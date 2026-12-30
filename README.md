@@ -30,6 +30,15 @@
 
 > 資料實際存放地區係開 Firebase project 時揀嘅；最接近香港係 `asia-east2`（香港）。如果你要搬去香港 region 嘅新 Firebase project，可以照 README 下面「搬去香港 region」做。
 
+## 安裝到 Windows 11
+
+呢個 App 係 PWA，可以直接安裝成 Windows 11 桌面應用程式（獨立視窗、開始功能表圖示、可釘選到工作列），唔使另外下載 exe：
+
+1. 用 **Microsoft Edge**（或 Chrome）開 https://d-hkd.github.io/shift-calendar/
+2. 撳瀏覽器右上角「…」選單
+3. Edge：揀「應用程式」→「將此網站安裝為應用程式」；Chrome：揀「儲存並分享」→「安裝更表」
+4. 或者按 App 右下角「安裝到 Windows 11」，如見到「安裝」掣可以直接一鍵安裝
+5. 安裝後可喺開始功能表搵到「更表」，亦可釘選到工作列
 ## 快速輸入
 
 管理員登入後，日曆上點任何一日：
