@@ -446,21 +446,82 @@ function openAdminSheet() {
   }
 }
 
-function openInstallSheet() {
-  state.sheetMode = "install";
+let deferredInstallPrompt = null;
+
+function isWindowsDevice() {
+  return /Windows/i.test(navigator.userAgent || "") || /^Win/.test(navigator.platform || "");
+}
+
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
+    navigator.standalone === true;
+}
+
+function renderInstallSheet() {
+  if (state.sheetMode !== "install") return;
+  const win = isWindowsDevice();
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const steps = isIOS
-    ? ["用 Safari 開呢個網頁", "撳底部「分享」圖示", "揀「加入主畫面」", "撳「加入」就完成"]
-    : ["用 Chrome／Edge 開呢個網頁", "撳右上角選單（⋮）", "揀「安裝應用程式」或「加到主畫面」", "撳「安裝」就完成"];
+  const installed = isStandaloneApp();
+
+  let title = "安裝 App";
+  let steps;
+  if (installed) {
+    title = "已經安裝";
+    steps = ["你而家用緊嘅已經係獨立 App 版本", "可以喺開始功能表或主畫面搵到「更表」", "唔使再安裝"];
+  } else if (win) {
+    title = "安裝到 Windows 11";
+    steps = [
+      "用 Microsoft Edge 或 Chrome 開呢個網頁",
+      "撳瀏覽器右上角「…」選單",
+      "揀「應用程式」→「將此網站安裝為應用程式」（Chrome 揀「安裝更表」）",
+      "或者直接撳下面「安裝」掣（如果見到）"
+    ];
+  } else if (isIOS) {
+    steps = ["用 Safari 開呢個網頁", "撳底部「分享」圖示", "揀「加入主畫面」", "撳「加入」就完成"];
+  } else {
+    steps = ["用 Chrome／Edge 開呢個網頁", "撳右上角選單（⋮）", "揀「安裝應用程式」或「加到主畫面」", "撳「安裝」就完成"];
+  }
+
+  const installBtn = deferredInstallPrompt && !installed
+    ? `<button class="btn primary" id="btnDoInstall" type="button" style="width:100%;margin-bottom:12px">${win ? "安裝「更表」到 Windows 11" : "安裝「更表」"}</button>`
+    : "";
+
   $("#sheetBody").innerHTML = `
     <div class="sheet-head">
-      <div><div class="sheet-kicker">PWA</div><h2>加到主畫面</h2><div class="sheet-sub">好似 App 咁用，離線都睇到</div></div>
+      <div><div class="sheet-kicker">APP · PWA</div><h2>${title}</h2><div class="sheet-sub">好似 App 咁用，有獨立視窗同圖示</div></div>
       <button class="close-btn" type="button" data-close aria-label="關閉"><svg><use href="#i-x"/></svg></button>
     </div>
+    ${installBtn}
     <div class="steps">${steps.map((s, i) => `<div class="step"><span class="n">${i + 1}</span><span>${esc(s)}</span></div>`).join("")}</div>
-    <div class="sheet-hint">加到主畫面後，主畫面會有「更表」圖示，一撳即開。</div>`;
+    <div class="sheet-hint">${installed ? "已安裝版本會自動更新。" : win ? "安裝後「更表」會出現喺開始功能表，可以釘選到工作列；打開時係獨立視窗，唔係瀏覽器分頁。" : "安裝後主畫面會有「更表」圖示，一撳即開。"}</div>`;
+}
+
+function openInstallSheet() {
+  state.sheetMode = "install";
+  renderInstallSheet();
   openSheet();
+}
+
+async function triggerInstall() {
+  if (!deferredInstallPrompt) {
+    toast("請用瀏覽器選單安裝（見下面步驟）");
+    return;
+  }
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  try {
+    promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === "accepted") {
+      toast("已開始安裝「更表」");
+    }
+  } catch (error) {
+    console.error("Install prompt failed:", error);
+    toast("安裝失敗，請用瀏覽器選單安裝", "error");
+  }
+  renderInstallSheet();
 }
 
 /* ---------------- Firebase ---------------- */
@@ -896,6 +957,7 @@ function bindEvents() {
       return;
     }
     if (t.closest("#btnApplyCustom")) { applyCustomTime(); return; }
+    if (t.closest("#btnDoInstall")) { triggerInstall(); return; }
     if (t.closest("#btnGoogleSignIn")) { signIn(); return; }
     if (t.closest("#btnSignOut")) { signOut(); return; }
     if (t.closest("#btnCopyLink")) { copyLink(); return; }
@@ -904,6 +966,19 @@ function bindEvents() {
   $("#backdrop").addEventListener("click", closeSheet);
   $("#btnAdmin").addEventListener("click", openAdminSheet);
   $("#btnInstall").addEventListener("click", openInstallSheet);
+  if (isWindowsDevice()) $("#btnInstall").textContent = "安裝到 Windows 11";
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    if (state.sheetMode === "install") renderInstallSheet();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    toast("已安裝「更表」到電腦");
+    if (state.sheetMode === "install") renderInstallSheet();
+  });
+
   $("#btnTheme").addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     localStorage.setItem(THEME_KEY, next);
